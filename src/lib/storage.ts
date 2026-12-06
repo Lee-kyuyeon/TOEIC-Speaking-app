@@ -15,7 +15,7 @@ export function save<T>(key: string, value: T) {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value))
   } catch {
-    /* 저장 불가 환경(시크릿 모드 등)에서는 무시 */
+    queueMicrotask(() => window.dispatchEvent(new Event('toeic-sp-storage-error')))
   }
 }
 

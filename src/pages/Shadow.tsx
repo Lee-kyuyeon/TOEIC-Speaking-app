@@ -76,6 +76,8 @@ export default function Shadow() {
   const { isDone, toggle } = useDone()
   const listener = useRef<Listener | null>(null)
   const recorder = useRef<AnswerRecorder | null>(null)
+  const recordingToken = useRef(0)
+  const opening = useRef(false)
   const supported = useMemo(() => recognitionSupported(), [])
 
   const line = source.lines[Math.min(idx, source.lines.length - 1)]
@@ -89,6 +91,8 @@ export default function Shadow() {
   const lineRef = useRef(line.en)
   lineRef.current = line.en
   useEffect(() => {
+    recordingToken.current++
+    opening.current = false
     listener.current?.stop()
     listener.current = null
     void recorder.current?.stop()
@@ -102,8 +106,11 @@ export default function Shadow() {
     })
   }, [idx, srcKey])
 
+  useEffect(() => () => { if (recUrl) URL.revokeObjectURL(recUrl) }, [recUrl])
+
   useEffect(
     () => () => {
+      recordingToken.current++
       listener.current?.stop()
       recorder.current?.close()
       stopSpeaking()
@@ -155,23 +162,44 @@ export default function Shadow() {
       setListening(true)
     } else {
       // 음성 인식 미지원: 녹음 후 직접 비교
+      if (opening.current) return
+      opening.current = true
+      const token = ++recordingToken.current
       if (!recorder.current) {
         const r = new AnswerRecorder()
-        if (!(await r.open())) {
+        const ok = await r.open()
+        if (token !== recordingToken.current) {
+          r.close()
+          return
+        }
+        if (!ok) {
+          opening.current = false
           setError('마이크를 사용할 수 없어요.')
           return
         }
         recorder.current = r
       }
-      recorder.current.start()
+      opening.current = false
+      if (!recorder.current.start()) {
+        recorder.current.close()
+        recorder.current = null
+        setError('녹음을 시작하지 못했어요. 마이크를 확인하고 다시 시도해 주세요.')
+        return
+      }
       setListening(true)
     }
   }
 
   const stopRecording = async () => {
+    const token = recordingToken.current
     const blob = await recorder.current?.stop()
+    if (token !== recordingToken.current) return
     setListening(false)
-    if (blob) setRecUrl(URL.createObjectURL(blob))
+    if (blob) setRecUrl((old) => {
+      if (old) URL.revokeObjectURL(old)
+      return URL.createObjectURL(blob)
+    })
+    else setError('녹음을 저장하지 못했어요. 다시 시도해 주세요.')
     logActivity()
   }
 

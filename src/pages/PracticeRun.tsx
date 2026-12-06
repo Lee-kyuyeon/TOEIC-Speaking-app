@@ -136,10 +136,13 @@ export default function PracticeRun() {
   const [recordings, setRecordings] = useState<Record<string, string>>({})
   const [micOk, setMicOk] = useState<boolean | null>(null)
   const [showHint, setShowHint] = useState(false)
+  const [starting, setStarting] = useState(false)
 
   const recorder = useRef<AnswerRecorder | null>(null)
   const runToken = useRef(0)
   const skipFlag = useRef(false)
+  const startingRef = useRef(false)
+  const recordingUrls = useRef<string[]>([])
 
   // 언마운트 시 정리
   useEffect(
@@ -147,6 +150,7 @@ export default function PracticeRun() {
       runToken.current++
       stopSpeaking()
       recorder.current?.close()
+      recordingUrls.current.forEach((url) => URL.revokeObjectURL(url))
     },
     [],
   )
@@ -183,7 +187,7 @@ export default function PracticeRun() {
         setPhase('directions')
         setNarrating(DIRECTIONS[s.part])
         skipFlag.current = false
-        await Promise.race([speak(DIRECTIONS[s.part]), waitSkip(token)])
+        await speakOrSkip(DIRECTIONS[s.part], token)
         stopSpeaking()
       }
       if (!alive(token)) return
@@ -193,7 +197,7 @@ export default function PracticeRun() {
         for (const t of s.narrate) {
           if (!alive(token) || skipFlag.current) break
           setNarrating(t)
-          await Promise.race([speak(t), waitSkip(token)])
+          await speakOrSkip(t, token)
         }
         stopSpeaking()
       }
@@ -205,13 +209,18 @@ export default function PracticeRun() {
       if (s.answer > 0) {
         setPhase('answer')
         beep(990)
-        recorder.current?.start()
+        if (recorder.current && !recorder.current.start()) {
+          recorder.current.close()
+          recorder.current = null
+          setMicOk(false)
+        }
         const t0 = Date.now()
         await countdown(s.answer, token)
         answers.push({ part: s.part, allotted: s.answer, used: Math.min(s.answer, Math.round((Date.now() - t0) / 1000)) })
         const blob = await recorder.current?.stop()
         if (blob && alive(token)) {
           const url = URL.createObjectURL(blob)
+          recordingUrls.current.push(url)
           setRecordings((r) => ({ ...r, [s.key]: url }))
         }
       }
@@ -224,20 +233,35 @@ export default function PracticeRun() {
     setHistory((h) => [...h.slice(-49), { at: new Date().toISOString(), mode, title, item, answers, questions: steps.filter((s) => s.qno).length }])
   }
 
-  const waitSkip = (token: number) =>
+  const speakOrSkip = (text: string, token: number) =>
     new Promise<void>((resolve) => {
+      let finished = false
+      const finish = () => {
+        if (finished) return
+        finished = true
+        clearInterval(iv)
+        resolve()
+      }
       const iv = setInterval(() => {
-        if (!alive(token) || skipFlag.current) {
-          clearInterval(iv)
-          resolve()
-        }
+        if (!alive(token) || skipFlag.current) finish()
       }, 150)
+      speak(text).then(finish, finish)
     })
 
   const start = async () => {
+    if (startingRef.current) return
+    startingRef.current = true
+    setStarting(true)
+    const token = ++runToken.current
     unlockAudio() // iOS: 탭한 순간에 오디오·음성 합성을 깨워 둔다
     const rec = new AnswerRecorder()
     const ok = await rec.open()
+    if (!alive(token)) {
+      rec.close()
+      return
+    }
+    startingRef.current = false
+    setStarting(false)
     recorder.current = ok ? rec : null
     setMicOk(ok)
     setRecordings({})
@@ -254,7 +278,8 @@ export default function PracticeRun() {
   const restart = () => {
     runToken.current++
     stopSpeaking()
-    Object.values(recordings).forEach((u) => URL.revokeObjectURL(u))
+    recordingUrls.current.forEach((url) => URL.revokeObjectURL(url))
+    recordingUrls.current = []
     setRecordings({})
     setStepIdx(0)
     setSeed((s) => s + 1)
@@ -284,8 +309,8 @@ export default function PracticeRun() {
             <li>답변 시간 동안 마이크로 녹음되고, 끝나면 내 답변과 모범 답안을 비교할 수 있어요.</li>
             <li>녹음은 이 기기 안에서만 재생되며 어디에도 전송·저장되지 않아요.</li>
           </ul>
-          <button className="btn block" style={{ marginTop: 12 }} onClick={start}>
-            🎙 시작하기 (마이크 허용)
+          <button className="btn block" style={{ marginTop: 12 }} onClick={start} disabled={starting}>
+            {starting ? '마이크 확인 중…' : '🎙 시작하기 (마이크 허용)'}
           </button>
         </div>
         {!AnswerRecorder.supported() && <Notice tone="warn">이 브라우저는 녹음을 지원하지 않아요. 타이머만으로 연습할 수 있어요.</Notice>}

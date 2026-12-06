@@ -23,12 +23,18 @@ export class AnswerRecorder {
     return !!this.stream
   }
 
-  start() {
-    if (!this.stream) return
+  start(): boolean {
+    if (!this.stream) return false
     this.chunks = []
-    this.rec = new MediaRecorder(this.stream)
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data)
-    this.rec.start()
+    try {
+      this.rec = new MediaRecorder(this.stream)
+      this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data)
+      this.rec.start()
+      return true
+    } catch {
+      this.rec = null
+      return false
+    }
   }
 
   stop(): Promise<Blob | null> {
@@ -36,12 +42,13 @@ export class AnswerRecorder {
       const rec = this.rec
       if (!rec || rec.state === 'inactive') return resolve(null)
       rec.onstop = () => resolve(new Blob(this.chunks, { type: rec.mimeType || 'audio/webm' }))
-      rec.stop()
+      rec.onerror = () => resolve(null)
+      try { rec.stop() } catch { resolve(null) }
     })
   }
 
   close() {
-    if (this.rec && this.rec.state !== 'inactive') this.rec.stop()
+    try { if (this.rec && this.rec.state !== 'inactive') this.rec.stop() } catch { /* 이미 종료된 녹음 */ }
     this.stream?.getTracks().forEach((t) => t.stop())
     this.stream = null
   }

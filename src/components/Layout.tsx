@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { stopSpeaking } from '../lib/tts'
 
 const NAV = [
@@ -12,6 +12,12 @@ const NAV = [
 
 export default function Layout() {
   const { pathname } = useLocation()
+  const [storageError, setStorageError] = useState(false)
+  useEffect(() => {
+    const onError = () => setStorageError(true)
+    window.addEventListener('toeic-sp-storage-error', onError)
+    return () => window.removeEventListener('toeic-sp-storage-error', onError)
+  }, [])
   useEffect(() => {
     window.scrollTo(0, 0)
     stopSpeaking()
@@ -20,6 +26,7 @@ export default function Layout() {
   return (
     <div className="app">
       <main className="content">
+        {storageError && <div className="notice warn" role="alert">학습 기록을 저장하지 못했어요. 브라우저 저장 공간과 사이트 저장 권한을 확인해 주세요. 현재 기록은 화면을 닫으면 사라질 수 있어요.</div>}
         <Outlet />
       </main>
       {!inTest && (
