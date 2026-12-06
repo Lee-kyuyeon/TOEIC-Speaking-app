@@ -45,12 +45,9 @@ export default function Stats() {
     const doneN = done.filter((d) => d.startsWith(`p${p.part}-`)).length
     const fill = a.length ? Math.round((a.reduce((s, x) => s + x.used / x.allotted, 0) / a.length) * 100) : null
     const acc = sh.length ? Math.round(sh.slice(-30).reduce((s, x) => s + x.accuracy, 0) / Math.min(sh.length, 30)) : null
-    // 약점 점수: 진도·답변 시간 활용·정확도 중 아는 값의 평균
-    const known = [doneN / total, fill !== null ? fill / 100 : null, acc !== null ? acc / 100 : null].filter((x): x is number => x !== null)
-    const score = known.reduce((s, x) => s + x, 0) / known.length
-    return { ...p, count: a.length, shadowN: sh.length, fill, acc, doneN, total, score }
+    return { ...p, count: a.length, shadowN: sh.length, fill, acc, doneN, total }
   })
-  const weakest = [...parts].sort((a, b) => a.score - b.score)[0]
+  const leastPracticed = [...parts].sort((a, b) => a.count - b.count || a.doneN / a.total - b.doneN / b.total)[0]
   const totalSessions = history.length
 
   return (
@@ -90,10 +87,10 @@ export default function Stats() {
         </div>
       </Section>
 
-      {weakest && (history.length > 0 || shadow.length > 0 || done.length > 0) && (
+      {leastPracticed && (history.length > 0 || shadow.length > 0 || done.length > 0) && (
         <div className="notice info">
-          지금 가장 보강이 필요한 파트는 <b>Part {weakest.part} {weakest.title}</b>예요.{' '}
-          <Link to={PART_LINK[weakest.part]}>바로 연습하기 →</Link>
+          실전 답변이 적은 파트: <b>Part {leastPracticed.part} {leastPracticed.title}</b> ({leastPracticed.count}개). 이 추천은 연습량 기준이며 실력 평가가 아니에요.{' '}
+          <Link to={PART_LINK[leastPracticed.part]}>바로 연습하기 →</Link>
         </div>
       )}
 
@@ -105,8 +102,8 @@ export default function Stats() {
                 <th>파트</th>
                 <th>학습 완료</th>
                 <th>실전 답변</th>
-                <th>시간 활용</th>
-                <th>따라 말하기</th>
+                <th>답변 단계 경과</th>
+                <th>원문 단어 일치</th>
               </tr>
             </thead>
             <tbody>
@@ -128,10 +125,10 @@ export default function Stats() {
         </div>
         <ul className="list-plain small muted">
           <li>
-            <b>시간 활용</b>: 주어진 답변 시간 중 실제로 말한 비율이에요. 답변 시간을 끝까지 채울수록 고득점에 유리해요.
+            <b>답변 단계 경과</b>: 제한 시간 중 종료 버튼을 누르거나 시간이 끝날 때까지 지난 비율이에요. 실제 말한 시간이나 점수는 측정하지 않아요.
           </li>
           <li>
-            <b>따라 말하기</b>: 최근 30회 음성 인식 정확도 평균이에요.
+            <b>원문 단어 일치</b>: 최근 30회 음성 인식 결과의 원문 단어 일치율 평균이에요. 인식 오류가 있을 수 있으며 발음 점수나 시험 점수가 아니에요.
           </li>
         </ul>
       </Section>
@@ -148,7 +145,7 @@ export default function Stats() {
                   const fill = a.length ? Math.round((a.reduce((s, x) => s + x.used / x.allotted, 0) / a.length) * 100) : null
                   return (
                     <li key={h.at}>
-                      {h.title} · {h.questions}문항{fill !== null && ` · 시간 활용 ${fill}%`}{' '}
+                      {h.title} · {h.questions}문항{fill !== null && ` · 답변 단계 경과 ${fill}%`}{' '}
                       <span className="muted">({new Date(h.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })})</span>
                     </li>
                   )

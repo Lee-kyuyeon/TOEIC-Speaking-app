@@ -17,7 +17,9 @@ export default function Home() {
   const daily = buildDailyPlan(plan, done)
   const [checked, setChecked] = useStored<string[]>(`daily-${tKey}`, [])
   const isTaskDone = (id: string) => checked.includes(id) || isAutoDone(daily.tasks.find((t) => t.id === id)!, history, tKey)
-  const doneCount = daily.tasks.filter((t) => isTaskDone(t.id)).length
+  const primaryTasks = daily.tasks.filter((t) => !t.optional)
+  const optionalTasks = daily.tasks.filter((t) => t.optional)
+  const doneCount = primaryTasks.filter((t) => isTaskDone(t.id)).length
 
   return (
     <>
@@ -41,10 +43,10 @@ export default function Home() {
           <>
             <div style={{ fontWeight: 700, fontSize: '1.15rem' }}>시험일을 정하셨나요?</div>
             <p className="small" style={{ margin: '6px 0 12px' }}>
-              접수 도우미에서 공식 사이트 접수를 진행하고 D-day를 설정하세요.
+              시험일을 설정하면 남은 기간에 맞춘 학습을 추천해요. 날짜 없이도 아래 학습을 시작할 수 있어요.
             </p>
             <Link to="/register" className="btn" style={{ background: 'var(--primary-ink)', color: 'var(--primary)', borderColor: 'var(--primary-ink)' }}>
-              접수 도우미 열기
+              시험일 · 목표 설정
             </Link>
           </>
         )}
@@ -54,12 +56,13 @@ export default function Home() {
         <div className="section-head">
           <h2>오늘의 학습</h2>
           <span className="muted small">
-            {daily.mode} · {doneCount}/{daily.tasks.length}
+            {daily.mode} · 추천 {doneCount}/{primaryTasks.length}
           </span>
         </div>
         <div className="card daily">
+          {optionalTasks.length > 0 && <p className="small muted">먼저 추천 과제를 마치고 답변을 다시 들어보세요. 시간이 남으면 선택 연습을 이어가세요.</p>}
           <ul className="checklist">
-            {daily.tasks.map((t) => {
+            {primaryTasks.map((t) => {
               const ok = isTaskDone(t.id)
               return (
                 <li key={t.id}>
@@ -67,6 +70,7 @@ export default function Home() {
                     <input
                       type="checkbox"
                       checked={ok}
+                      disabled={isAutoDone(t, history, tKey)}
                       onChange={() => setChecked((c) => (c.includes(t.id) ? c.filter((x) => x !== t.id) : [...c, t.id]))}
                       aria-label={`${t.title} 완료`}
                     />
@@ -76,7 +80,7 @@ export default function Home() {
                         {t.title}
                       </b>
                       <br />
-                      <span className="muted small">{t.desc}</span>
+                      <span className="muted small">{t.desc}{isAutoDone(t, history, tKey) && ' · 연습 완료'}</span>
                     </Link>
                     <span aria-hidden className="muted">
                       ›
@@ -86,9 +90,13 @@ export default function Home() {
               )
             })}
           </ul>
+          {optionalTasks.length > 0 && <details><summary>시간이 남으면 선택 연습 ({optionalTasks.length}개)</summary><ul className="checklist">{optionalTasks.map((t) => {
+            const auto = isAutoDone(t, history, tKey)
+            return <li key={t.id}><label><input type="checkbox" checked={isTaskDone(t.id)} disabled={auto} onChange={() => setChecked((c) => c.includes(t.id) ? c.filter((x) => x !== t.id) : [...c, t.id])} aria-label={`${t.title} 완료`} /><Link to={t.to} style={{ flex: 1 }}><b>{t.title}</b><br /><span className="muted small">{t.desc}{auto && ' · 연습 완료'}</span></Link></label></li>
+          })}</ul></details>}
           {!exam && (
             <p className="muted small" style={{ marginBottom: 0 }}>
-              시험일과 목표 등급을 입력하면 남은 기간에 맞춰 플랜이 바뀌어요 (시험 7일 전부터 집중 플랜).
+              시험일을 몰라도 괜찮아요. 위 과제 중 하나를 골라 시작하세요.
             </p>
           )}
         </div>

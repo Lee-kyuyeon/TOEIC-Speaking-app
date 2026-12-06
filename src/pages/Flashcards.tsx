@@ -63,6 +63,7 @@ function shuffle<T>(a: T[]) {
 export default function Flashcards() {
   const [deckId, setDeckId] = useState(DECKS[0].id)
   const [known, setKnown] = useStored<string[]>('known-cards', [])
+  const [reviewDates, setReviewDates] = useStored<Record<string, number>>('card-review-dates', {})
   const [onlyUnknown, setOnlyUnknown] = useState(true)
   const [seed, setSeed] = useState(0)
   const [round, setRound] = useState(0)
@@ -71,7 +72,7 @@ export default function Flashcards() {
 
   const deck = DECKS.find((d) => d.id === deckId)!
   const cards = useMemo(() => {
-    const base = onlyUnknown ? deck.cards.filter((c) => !known.includes(c.id)) : deck.cards
+    const base = onlyUnknown ? deck.cards.filter((c) => !known.includes(c.id) || !reviewDates[c.id] || reviewDates[c.id] <= Date.now()) : deck.cards
     return seed ? shuffle(base) : base
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId, onlyUnknown, seed, round])
@@ -81,6 +82,12 @@ export default function Flashcards() {
   const next = (markKnown?: boolean) => {
     if (card && markKnown !== undefined) {
       setKnown((k) => (markKnown ? (k.includes(card.id) ? k : [...k, card.id]) : k.filter((x) => x !== card.id)))
+      setReviewDates((dates) => {
+        const next = { ...dates }
+        if (markKnown) next[card.id] = Date.now() + 24 * 60 * 60 * 1000
+        else delete next[card.id]
+        return next
+      })
     }
     setFlipped(false)
     setIdx((i) => i + 1)
@@ -117,7 +124,7 @@ export default function Flashcards() {
                 setIdx(0)
               }}
             />
-            <span>못 외운 카드만</span>
+            <span>복습할 카드만</span>
           </label>
           <button
             className="btn ghost sm"
@@ -162,7 +169,7 @@ export default function Flashcards() {
         </>
       ) : (
         <div className="card flash">
-          <span className="front">{cards.length === 0 ? '이 덱의 카드를 모두 외웠어요! 🎉' : '한 바퀴 완료!'}</span>
+          <span className="front">{cards.length === 0 ? '지금 복습할 카드가 없어요. 내일 다시 확인해 보세요.' : '한 바퀴 완료!'}</span>
           <div className="btn-row" style={{ justifyContent: 'center' }}>
             <button className="btn" onClick={() => reset()}>
               처음부터 다시
@@ -181,6 +188,7 @@ export default function Flashcards() {
           </div>
         </div>
       )}
+      <p className="muted small">‘외웠어요’를 누른 카드는 약 24시간 뒤 복습 목록에 다시 나타나요. 자기 평가이며 시험 점수는 아니에요.</p>
     </>
   )
 }

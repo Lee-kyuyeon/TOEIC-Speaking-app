@@ -137,6 +137,7 @@ export default function PracticeRun() {
   const [micOk, setMicOk] = useState<boolean | null>(null)
   const [showHint, setShowHint] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [reviewed, setReviewed] = useState<Record<string, boolean>>({})
 
   const recorder = useRef<AnswerRecorder | null>(null)
   const runToken = useRef(0)
@@ -275,14 +276,16 @@ export default function PracticeRun() {
     setPhase('review')
   }
 
-  const restart = () => {
+  const restart = (newQuestions: boolean) => {
+    if (Object.keys(recordings).length && !window.confirm('다시 시작하면 현재 녹음이 사라져요. 계속할까요?')) return
     runToken.current++
     stopSpeaking()
     recordingUrls.current.forEach((url) => URL.revokeObjectURL(url))
     recordingUrls.current = []
     setRecordings({})
     setStepIdx(0)
-    setSeed((s) => s + 1)
+    setReviewed({})
+    if (newQuestions) setSeed((s) => s + 1)
     setPhase('ready')
   }
 
@@ -339,13 +342,20 @@ export default function PracticeRun() {
                 <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--primary)' }}>모범 답안 / 학습 포인트</summary>
                 <ModelAnswer step={s} />
               </details>
+              <label className="small" style={{ display: 'block', marginTop: 12 }}>
+                <input type="checkbox" checked={!!reviewed[s.key]} onChange={(e) => setReviewed((r) => ({ ...r, [s.key]: e.target.checked }))} />{' '}
+                질문에 맞게 답했는지, 전달이 잘 되는지 확인했어요
+              </label>
             </div>
           ))}
         <div className="btn-row">
-          <button className="btn" onClick={restart}>
+          <button className="btn" onClick={() => restart(false)}>
+            같은 문제 다시 풀기
+          </button>
+          <button className="btn outline" onClick={() => restart(true)}>
             새 문제로 다시 풀기
           </button>
-          <button className="btn outline" onClick={() => navigate('/practice')}>
+          <button className="btn outline" onClick={() => { if (!Object.keys(recordings).length || window.confirm('목록으로 나가면 녹음이 사라져요. 계속할까요?')) navigate('/practice') }}>
             실전 연습 목록
           </button>
         </div>

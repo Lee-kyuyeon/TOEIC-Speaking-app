@@ -282,6 +282,7 @@ export default function Shadow() {
           <div className={`score ${result.accuracy >= 85 ? 'good' : result.accuracy >= 60 ? 'mid' : 'low'}`}>
             <b>{result.accuracy}%</b>
             <span>
+              인식된 원문 단어 일치율 · 발음이나 시험 점수가 아니에요.<br />
               {result.accuracy >= 85 ? '훌륭해요! 다음 문장으로 가세요.' : result.accuracy >= 60 ? '좋아요. 빨간 단어를 신경 써서 한 번 더!' : '천천히 듣고 다시 따라 해 보세요.'}
               {result.missed.length > 0 && (
                 <>

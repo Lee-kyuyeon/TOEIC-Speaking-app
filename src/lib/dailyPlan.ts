@@ -11,6 +11,7 @@ export interface DailyTask {
   title: string
   desc: string
   to: string
+  optional?: boolean
   /** 실전 연습 기록으로 자동 완료 판정 */
   auto?: { mode: string; item?: number }
 }
@@ -33,7 +34,7 @@ export function buildDailyPlan(plan: ExamPlan, done: string[], date = today()): 
   const sprint = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
   const mode = daysLeft === null ? '기본 플랜' : daysLeft < 0 ? '시험 종료' : sprint ? '시험 직전 집중 플랜' : '꾸준 학습 플랜'
 
-  if (sprint) {
+  if (sprint && daysLeft !== 0 && daysLeft % 3 === 1) {
     tasks.push({ id: 'mock', part: null, title: '실전 모의고사 1회', desc: '11문항을 실제 시간으로 풀고 녹음 비교', to: '/practice/run/mock', auto: { mode: 'mock' } })
   }
 
@@ -62,8 +63,16 @@ export function buildDailyPlan(plan: ExamPlan, done: string[], date = today()): 
     const t = nextUndone(part3Topics, 'p3', done, 0)
     tasks.push({ id: `p3-${t.id}`, part: 3, title: `Part 3 만능 답변 · ${t.title.replace(/\s*\(.*\)$/, '')}`, desc: '소리 내어 3번 읽고 학습 완료 표시', to: '/study/part3' })
   }
-  tasks.push({ id: 'cards', part: null, title: '암기 카드 10장', desc: '못 외운 카드 위주로 반복', to: '/study/cards' })
+  tasks.push({ id: 'cards', part: null, title: '암기 카드 복습', desc: '한국어를 보고 영어로 말한 뒤 확인', to: '/study/cards' })
 
+  if (sprint) {
+    const mockDay = tasks.some((t) => t.id === 'mock')
+    const primaryPart = daysLeft === 0 ? 1 : (dayNo % 5) + 1
+    for (const task of tasks) {
+      task.optional = mockDay ? task.id !== 'mock' : task.part !== primaryPart
+    }
+    if (mockDay) tasks[0].desc = '약 20분 · 녹음을 듣고 답변을 점검해요'
+  }
   return { tasks, mode, daysLeft }
 }
 
